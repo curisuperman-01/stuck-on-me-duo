@@ -1,0 +1,305 @@
+/* ================= 双人手机版专用覆盖样式（在 styles.css 之后加载） ================= */
+html, body { background: #eadcc5; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+body { overflow: hidden; }
+
+.app-shell {
+  max-width: 480px; margin: 0 auto; height: 100dvh; min-height: 0;
+  display: flex; flex-direction: column; position: relative; overflow: hidden;
+  background: #f6efe2; box-shadow: 0 0 32px rgba(62, 38, 20, .14);
+}
+
+/* ---------- 顶栏 ---------- */
+.app-shell .topbar {
+  position: relative; inset: auto; height: 48px; flex: 0 0 48px; padding: 0 9px;
+  display: flex; align-items: center; gap: 5px; justify-content: flex-start;
+  background: rgba(251, 246, 236, .96); border-bottom: 1px solid rgba(105, 68, 39, .12); z-index: 30;
+}
+.app-shell .topbar .brand { min-width: 0; gap: 5px; flex-shrink: 0; }
+.app-shell .brand-card { width: 26px; height: 32px; font-size: 17px; border-radius: 6px; }
+.app-shell .topbar .brand h1 { font-size: 14px; margin: 0; line-height: 1.1; }
+.app-shell .topbar .brand p { display: none; }
+.app-shell .score-strip { display: flex !important; flex: 1 1 auto; min-width: 0; justify-content: center; gap: 4px; overflow: hidden; padding: 0; }
+.app-shell .score-chip { padding: 2px 7px 2px 4px; gap: 4px; min-width: 0; border-radius: 9px; }
+.app-shell .score-avatar { width: 22px; height: 22px; }
+.app-shell .score-avatar .puppet-svg { width: 30px; height: 34px; margin-left: -4px; margin-top: -2px; }
+.app-shell .score-name { font-size: 10px; max-width: 42px; display: block; }
+.app-shell .score-val { font-size: 11px; }
+.app-shell .score-state { font-size: 10px; }
+.app-shell .top-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; margin-left: 0; }
+.app-shell .round-pill { font-size: 10px; padding: 3px 6px; }
+.app-shell .top-actions #roundPill { display: none; }
+.app-shell .icon-btn { width: 28px; height: 28px; font-size: 11px; border-radius: 8px; }
+.app-shell .text-btn { padding: 4px 5px; font-size: 11px; }
+
+/* ---------- 主游戏纵向布局（整屏不滚动） ---------- */
+.app-shell .game-layout {
+  flex: 1 1 auto; min-height: 0; height: auto !important; display: flex; flex-direction: column;
+  padding: 5px 9px 6px; gap: 5px; overflow: hidden;
+}
+.app-shell .room-stage {
+  position: relative; inset: auto; flex: 0 0 auto; height: auto !important; background: transparent;
+  border-radius: 0; box-shadow: none; overflow: visible; z-index: 5;
+}
+
+/* 顶部回合横幅 + 右侧大倒计时 */
+.app-shell .turn-banner {
+  position: relative !important; inset: auto !important; transform: none !important; margin: 0;
+  width: 100%; min-height: 48px; padding: 5px 8px; border-radius: 13px; gap: 7px; display: flex; align-items: center;
+  background: rgba(255, 251, 242, .97); box-shadow: 0 3px 10px rgba(70, 44, 24, .1);
+}
+.app-shell .turn-banner-icon { width: 32px; height: 32px; font-size: 16px; border-radius: 9px; }
+.app-shell .turn-banner-body { flex: 1; min-width: 0; }
+.app-shell .turn-banner-kicker { font-size: 10px; margin-bottom: 1px; }
+.app-shell .turn-banner-text { font-size: 12px; line-height: 1.25; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-shell .turn-banner-answers { display: flex !important; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.app-shell .turn-banner-answers:empty { display: none !important; }
+.app-shell .turn-banner-answers .answer-pill { font-size: 10px; padding: 1px 6px; }
+.banner-clock-box {
+  display: none; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;
+  min-width: 48px; height: 40px; padding: 0 6px; border-radius: 10px; background: #f4e5cb; color: #8b5424; border: 1px solid #e2c89c;
+}
+.banner-clock-box.show { display: flex; }
+.banner-clock-box.asking { background: #fbe0d3; border-color: #e8a286; color: #c04326; }
+.banner-clock-box.urgent { background: #c9452c; border-color: #a9331d; color: #fff; animation: clockPulse .6s ease-in-out infinite alternate; }
+.banner-clock-box strong { font-size: 21px; font-family: Consolas, monospace; line-height: 1; font-weight: 900; }
+.banner-clock-box small { font-size: 9px; opacity: .8; margin-top: 1px; }
+@keyframes clockPulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+.app-shell .conn-banner { position: absolute; top: 50px; left: 50%; transform: translateX(-50%); font-size: 11px; padding: 4px 10px; white-space: nowrap; }
+
+/* 对方座位区（大立牌清晰展示对方额头牌） */
+.app-shell .seats-layer { position: relative !important; inset: auto !important; height: 114px; margin-top: 5px; z-index: 6; }
+.preview-duo-card {
+  height: 114px; border-radius: 15px; background: rgba(255, 250, 239, .92); border: 1.5px solid rgba(112, 74, 43, .14);
+  display: flex; align-items: center; justify-content: space-around; padding: 6px 14px; overflow: hidden;
+}
+.preview-unit { display: flex; flex-direction: column; align-items: center; width: 92px; }
+.preview-puppet { width: 58px; height: 66px; position: relative; }
+.preview-puppet svg { width: 100%; height: 100%; }
+.preview-mini-card { position: absolute; top: -4px; left: 50%; margin-left: -14px; width: 28px; height: 33px; background: #fffaf0; border-top: 3px solid #d96645; border-radius: 4px; box-shadow: 0 2px 3px rgba(0,0,0,.18); padding: 1px; }
+.preview-mini-card svg { width: 100%; height: 100%; }
+.preview-unit span { font-size: 10px; color: #7b5f49; font-weight: 700; margin-top: 2px; }
+.preview-vs { font-family: Georgia, serif; font-weight: 900; font-size: 18px; color: #b5885c; }
+
+.duo-opp-zone {
+  position: relative; height: 114px; border-radius: 15px; background: linear-gradient(180deg, #fffbf2, #f7eedc);
+  border: 1.5px solid rgba(112, 74, 43, .16); box-shadow: 0 3px 9px rgba(70, 44, 24, .08);
+  display: flex; align-items: center; padding: 5px 10px; gap: 10px; overflow: hidden;
+}
+.duo-opp-zone.active-turn { border-color: #e0a846; box-shadow: 0 0 0 2px rgba(231, 184, 75, .35), 0 4px 10px rgba(70, 44, 24, .12); }
+.opp-puppet-box { width: 92px; height: 102px; position: relative; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; }
+.opp-puppet-box .puppet-holder { position: relative; left: auto; bottom: auto; width: 76px; height: 96px; }
+.opp-puppet-box .puppet-holder svg { width: 100%; height: 100%; }
+.opp-puppet-box .puppet-holder .puppet-svg { animation: bobIdle 2.6s ease-in-out infinite; }
+.opp-puppet-name { position: absolute; bottom: -1px; left: 50%; transform: translateX(-50%); white-space: nowrap; background: #4c3525; color: #fff6e6; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; max-width: 96px; overflow: hidden; text-overflow: ellipsis; z-index: 3; }
+
+.opp-big-card-wrap { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; }
+.opp-big-card-label { font-size: 9.5px; font-weight: 800; color: #a04b33; margin-bottom: 2px; letter-spacing: .5px; }
+.opp-big-card {
+  width: 84px; height: 88px; border-radius: 10px; background: #fffdf8; border: 2px solid #d8c4a5; border-top: 5px solid var(--accent, #d96645);
+  box-shadow: 0 4px 0 #c9b592, 0 6px 10px rgba(60, 32, 15, .16); display: flex; flex-direction: column; align-items: center; justify-content: center;
+  position: relative; padding: 2px;
+}
+.opp-big-card .big-card-art { width: 50px; height: 50px; display: block; }
+.opp-big-card .big-card-art svg { width: 100%; height: 100%; }
+.opp-big-card .big-card-name { font-size: 14px; font-weight: 900; color: #3a281d; line-height: 1.15; margin-top: 1px; max-width: 78px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opp-big-card.is-back { background: repeating-linear-gradient(45deg, #cf6548 0 8px, #bd563c 8px 16px); border-color: #fff6e3; color: #fff6e3; }
+.opp-big-card.is-back .big-q { font-family: Georgia, serif; font-size: 38px; font-weight: 900; color: #fff6e3; line-height: 1; }
+.opp-big-card.is-back .big-card-name { color: #fff6e3; font-size: 10px; }
+
+.opp-info-side { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+.opp-status-line { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.opp-status-chip { font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; background: #e5eee8; color: #3f6f55; }
+.opp-status-chip.asking { background: #f9dcd0; color: #b84529; }
+.opp-status-chip.popped { background: #ece4da; color: #7d6653; }
+.opp-status-chip.correct { background: #faefd0; color: #8a6314; }
+.opp-ans-bubble {
+  font-size: 16px; font-weight: 900; padding: 6px 9px; border-radius: 11px; text-align: center; line-height: 1.25;
+  background: #fff4df; border: 1.5px dashed #d2ab68; color: #7c521d;
+}
+.opp-ans-bubble.yes { background: #e2f2e7; border-color: #8bc4a1; color: #286848; border-style: solid; }
+.opp-ans-bubble.no { background: #fbe5df; border-color: #e3a093; color: #ad3c26; border-style: solid; }
+.opp-mini-note { font-size: 10px; color: #8a705a; line-height: 1.35; }
+
+.duo-wait-partner {
+  height: 114px; border-radius: 15px; border: 2px dashed #c9a98a; background: rgba(255, 250, 240, .8);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+}
+.duo-wait-partner strong { font-size: 13px; color: #7d5435; }
+.duo-wait-partner span { font-size: 11px; color: #fff; background: #4f8568; padding: 4px 12px; border-radius: 999px; font-weight: 700; }
+
+/* ---------- 牌架（6 列 × 4 行） ---------- */
+.app-shell .rack-section {
+  position: relative; inset: auto; flex: 1 1 auto; min-height: 0; z-index: 10; display: flex; flex-direction: column;
+}
+.app-shell .rack-head { min-height: 30px; padding: 0 1px 4px; gap: 5px; display: flex; align-items: center; justify-content: space-between; }
+.app-shell .rack-title { gap: 5px; flex-shrink: 0; }
+.app-shell .rack-title strong { font-size: 12px; }
+.app-shell .standing-pill { font-size: 9.5px; padding: 2px 5px; }
+.rack-mode-switch { display: flex; background: #eadcc6; border-radius: 9px; padding: 2px; gap: 2px; flex-shrink: 0; }
+.rack-mode-switch button { border: 0; background: transparent; padding: 4px 8px; font-size: 11px; font-weight: 800; color: #6e5540; border-radius: 7px; cursor: pointer; }
+.rack-mode-switch button.active { background: #fffdf8; color: #3f2b1e; box-shadow: 0 1px 3px rgba(60, 35, 15, .18); }
+.rack-mode-switch button[data-mode="guess"].active { background: #d95b48; color: #fff; }
+.app-shell .stand-all-btn { padding: 4px 7px; font-size: 10px; flex-shrink: 0; }
+.app-shell .rack-hint { font-size: 10px; color: #7e654f; margin: 0 2px 4px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.app-shell .walnut-board { flex: 1 1 auto; min-height: 0; padding: 7px 7px 8px; border-radius: 13px; border-width: 2px; box-shadow: 0 4px 0 #3f2315, 0 6px 12px rgba(48, 25, 12, .2); display: flex; }
+.app-shell .card-rack {
+  flex: 1; min-height: 0; display: grid !important; grid-template-columns: repeat(6, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 5px; width: 100%;
+}
+.app-shell .rack-card {
+  aspect-ratio: auto !important; height: 100%; min-height: 0; width: 100%; padding: 4px 1px 3px; border-radius: 8px;
+  box-shadow: 0 3px 0 #cdb99a, 0 4px 5px rgba(32, 17, 8, .2); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+.app-shell .rack-card::before { display: none; }
+.app-shell .rack-card::after { inset: 3px; border-radius: 5px; }
+.app-shell .rack-card:hover:not(.knocked):not(.locked) { transform: none; }
+.app-shell .card-icon-wrap { width: 100%; flex: 1 1 auto; min-height: 0; max-height: none; margin-top: 0; background: none; display: flex; align-items: center; justify-content: center; }
+.app-shell .card-art { width: clamp(20px, 4.5vh, 33px); height: clamp(20px, 4.5vh, 33px); flex-shrink: 0; }
+.app-shell .card-art svg { width: 100%; height: 100%; }
+.app-shell .card-name { font-size: 10.5px; margin-top: 1px; padding-bottom: 0; line-height: 1.15; flex-shrink: 0; }
+.app-shell .card-strip { left: 5px; top: 5px; width: 3px; height: 9px; }
+.app-shell .card-guess-btn { display: none !important; }
+.app-shell .knocked-stamp { left: 2px; right: 2px; top: 33%; font-size: 8px; letter-spacing: 0; padding: 0; border-width: 1px; }
+.app-shell .rack-card.knocked { transform: rotateZ(-2deg) scale(.94); opacity: .52; }
+.app-shell .rack-card.knocked:nth-child(even) { transform: rotateZ(2deg) scale(.94); }
+.card-rack.mode-guess .rack-card:not(.knocked) { box-shadow: 0 0 0 2px #d95b48, 0 3px 0 #a94432; background: #fff6ee; }
+
+/* ---------- 底部回合操作面板 ---------- */
+.app-shell .side-panel {
+  position: relative; inset: auto; flex: 0 0 auto; background: transparent; border: 0; box-shadow: none;
+  padding: 0; gap: 4px; overflow: visible; min-height: 0; z-index: 20;
+}
+.app-shell .turn-card { padding: 7px 10px 9px; border-radius: 14px; flex-shrink: 0; }
+.app-shell .turn-card-head { margin-bottom: 2px; display: flex; align-items: center; justify-content: space-between; }
+.app-shell .turn-badge { font-size: 10px; padding: 2px 7px; }
+.app-shell .turn-clock { font-size: 13px; }
+.app-shell .turn-card h2 { font-size: 14px; margin: 2px 0 1px; line-height: 1.25; }
+.app-shell .turn-subtitle { font-size: 10.5px; line-height: 1.3; margin: 0 0 5px; color: #846c58; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.app-shell .timer-track { height: 4px; margin-bottom: 2px; }
+.app-shell .turn-content .ask-now-btn { width: 100%; min-height: 52px; font-size: 16px; border-radius: 12px; margin-top: 6px; padding: 10px 8px; }
+.app-shell .ask-auto-note { font-size: 10px; margin-top: 5px; }
+.app-shell .turn-content .clue-box { margin-top: 5px; padding: 5px 8px; font-size: 10px; }
+.app-shell .turn-content .wide-pass { padding: 11px 8px; font-size: 14px; min-height: 46px; }
+.app-shell .answer-panel-box { padding: 7px 8px; margin-top: 4px; }
+.app-shell .answer-box-title { font-size: 11.5px; margin-bottom: 6px; }
+.app-shell .answer-buttons { margin-top: 2px; gap: 7px; }
+.app-shell .answer-btn { min-height: 55px; font-size: 18px; border-radius: 12px; padding: 8px 4px; }
+.app-shell .answer-btn small { display: none; }
+.app-shell .answer-foot-note { display: none; }
+.app-shell .my-received-answers { max-height: 44px; margin-top: 6px; }
+.app-shell .turn-btn-row { margin-top: 6px !important; }
+
+.app-shell .toy-bar { display: flex; align-items: center; gap: 5px; flex-shrink: 0; padding: 0 1px; }
+.app-shell .toy-bar button { flex: 1; border: 1px solid rgba(108, 70, 41, .16); background: rgba(255, 250, 240, .9); color: #644a36; border-radius: 8px; padding: 4px 2px; font-size: 10px; font-weight: 700; }
+.app-shell .toy-bar .conn-dot { font-size: 11px; padding: 0 3px; }
+
+/* ---------- 弹窗手机适配 ---------- */
+.modal-backdrop { padding: 10px; }
+.modal-card, .modal-card-small, .wide, .duo-entry-card, .duo-room-lobby, .guess-show-card {
+  width: min(94vw, 430px) !important; max-height: 93dvh; max-height: 92dvh; overflow-y: auto;
+}
+.duo-entry-card { display: flex !important; flex-direction: column; grid-template-columns: none !important; padding: 0 !important; border-radius: 20px !important; }
+.duo-entry-card .lobby-hero { padding: 16px 18px 10px !important; text-align: center; }
+.duo-entry-card .lobby-hero h2 { font-size: 22px !important; line-height: 1.2; margin: 6px 0 4px; }
+.duo-entry-card .lobby-hero .hero-copy { font-size: 11.5px; margin: 4px 0 0; line-height: 1.45; }
+.duo-entry-card .hero-puppets { display: flex; justify-content: center; gap: 8px; margin: 4px 0 0; }
+.duo-entry-card .hero-puppet-unit { width: 74px; height: 72px; }
+.duo-entry-card .hero-puppet-unit .hp-body { width: 64px; height: 70px; }
+.duo-entry-card .hero-puppet-unit .hp-card { width: 30px; height: 36px; margin-left: -15px; top: 2px; border-top-width: 3px; }
+.duo-entry-card .hero-steps { display: none; }
+.duo-entry-card .lobby-settings { padding: 6px 16px 14px !important; }
+.duo-entry-card .settings-scroll { overflow: visible !important; max-height: none !important; }
+.duo-entry-card .setting-block { margin-bottom: 9px; }
+.duo-entry-card .avatar-picker.eight { grid-template-columns: repeat(8, 1fr) !important; gap: 3px; }
+.duo-entry-card .avatar-picker button { padding: 4px 1px !important; font-size: 9px !important; border-radius: 8px !important; }
+.duo-entry-card .avatar-picker button span.avatar-mini { width: 26px; height: 29px; margin-bottom: 1px; }
+.duo-entry-card .net-action-card { padding: 9px 11px; margin-bottom: 8px; }
+.duo-entry-card .primary-btn.big { min-height: 48px; font-size: 16px; }
+
+.duo-room-lobby { padding: 16px 15px 14px !important; text-align: left; }
+.duo-room-lobby .room-code-big { font-size: 28px; letter-spacing: 5px; padding: 5px 10px 5px 15px; }
+.duo-room-lobby .room-lobby-head-btns { flex-direction: column; gap: 5px; }
+.duo-room-lobby .room-lobby-head-btns .secondary-btn { padding: 6px 10px; font-size: 11px; }
+.duo-room-lobby .duo-slots { grid-template-columns: repeat(2, 1fr) !important; }
+.duo-room-lobby .pack-grid { grid-template-columns: repeat(2, 1fr) !important; }
+.duo-room-lobby .segmented button { padding: 6px 2px; font-size: 11px; }
+#clockPicker { display: grid; grid-template-columns: repeat(5, 1fr); }
+#clockPicker button { font-size: 10.5px !important; }
+
+.rules-card .rules-grid { grid-template-columns: 1fr !important; gap: 8px; }
+.summary-row, .standing-row { flex-wrap: wrap; }
+.reveal-pair { flex-wrap: wrap; justify-content: center; gap: 12px; }
+
+/* 横屏手机 / 矮屏紧凑兜底 */
+@media (max-height: 680px) {
+  .app-shell .seats-layer, .duo-opp-zone, .duo-wait-partner, .preview-duo-card { height: 98px; }
+  .opp-big-card { width: 74px; height: 76px; }
+  .opp-big-card .big-card-art { width: 40px; height: 40px; }
+  .opp-big-card .big-card-name { font-size: 12px; }
+  .opp-puppet-box { height: 90px; }
+  .opp-puppet-box .puppet-holder { width: 64px; height: 80px; }
+  .app-shell .turn-subtitle { display: none; }
+  .app-shell .answer-btn { min-height: 46px; }
+  .app-shell .turn-content .ask-now-btn { min-height: 44px; margin-top: 3px; }
+  .app-shell .toy-bar { display: none; }
+}
+
+.talking .puppet-jaw { animation: jawTalk .23s ease-in-out infinite alternate; transform-origin: center center; }
+
+/* ---------- 第二轮视觉修正：严格一屏内嵌、toast 上移、入口不叠脸 ---------- */
+.toast { left: 50% !important; right: auto !important; bottom: auto !important; top: 54px !important; width: max-content !important; transform: translate(-50%, -12px) !important; font-size: 12px !important; padding: 8px 14px !important; max-width: 88vw !important; text-align: center; z-index: 260; }
+.toast.show { transform: translate(-50%, 0) !important; }
+.app-shell .timer-track { margin-top: 4px; }
+
+.app-shell .game-layout { height: calc(100dvh - 48px) !important; flex: 0 0 auto !important; }
+.app-shell .rack-section { flex: 1 1 0 !important; min-height: 0 !important; }
+.app-shell .walnut-board { flex: 1 1 0 !important; min-height: 0 !important; }
+.app-shell .card-rack { min-height: 0 !important; }
+.app-shell .rack-card { min-height: 0 !important; }
+
+/* 对方座位区高度固定，不外加 label 行挤占空间 */
+.app-shell .seats-layer, .duo-opp-zone { height: 108px !important; }
+.opp-big-card { width: 80px; height: 90px; border-radius: 9px; border-top-width: 4px; }
+.opp-big-card .big-card-art { width: 50px; height: 50px; }
+.opp-big-card .big-card-name { font-size: 13.5px; }
+.opp-puppet-box { height: 100px; }
+.opp-puppet-box .puppet-holder { width: 72px; height: 90px; }
+.duo-opp-zone { gap: 9px; padding: 4px 9px; }
+.opp-info-side { gap: 3px; }
+.opp-ans-bubble { padding: 5px 8px; font-size: 14px; }
+
+/* 底部操作卡紧凑化，把空间让给按钮 */
+.app-shell .turn-card { padding: 6px 9px 8px; }
+.app-shell .turn-card h2 { font-size: 13px; margin: 1px 0 1px; }
+.app-shell .turn-subtitle { font-size: 10px; margin: 0 0 4px; -webkit-line-clamp: 1; }
+.app-shell .answer-panel-box { padding: 5px 6px 6px; margin-top: 2px; }
+.app-shell .answer-box-title { font-size: 10.5px; margin-bottom: 5px; }
+.app-shell .answer-btn { min-height: 52px; font-size: 17px; }
+.app-shell .turn-content .ask-now-btn { min-height: 50px; font-size: 15px; margin-top: 4px; }
+
+/* 大厅禁用态文字清晰可读 */
+.duo-room-lobby .primary-btn:disabled { background: #ead7c2 !important; color: #6b4b33 !important; opacity: 1; }
+
+/* 入口玩偶与小立牌并排，不再叠在玩偶脸上 */
+.duo-entry-card .hero-puppets { display: flex; justify-content: center; align-items: flex-end; gap: 12px; margin: 6px 0 2px; }
+.duo-entry-card .hero-puppet-unit { width: 88px; height: 60px; position: relative; display: flex; align-items: flex-end; justify-content: flex-start; }
+.duo-entry-card .hero-puppet-unit .hp-body { width: 54px; height: 60px; flex-shrink: 0; position: relative; }
+.duo-entry-card .hero-puppet-unit .hp-body svg { width: 100%; height: 100%; }
+.duo-entry-card .hero-puppet-unit .hp-card { position: relative; top: auto; left: auto; margin-left: 0; margin-bottom: 2px; width: 32px; height: 39px; flex-shrink: 0; transform: rotate(4deg); border-radius: 5px; border-top-width: 4px; }
+
+@media (max-height: 700px) {
+  .app-shell .seats-layer, .duo-opp-zone { height: 90px !important; }
+  .opp-big-card { width: 70px; height: 78px; }
+  .opp-big-card .big-card-art { width: 40px; height: 40px; }
+  .opp-big-card .big-card-name { font-size: 12px; }
+  .opp-puppet-box { height: 84px; width: 78px; }
+  .opp-puppet-box .puppet-holder { width: 62px; height: 76px; }
+  .opp-mini-note { display: none; }
+  .app-shell .turn-card h2 { display: none; }
+  .app-shell .turn-subtitle { display: none; }
+  .app-shell .toy-bar { display: flex !important; }
+  .app-shell .answer-btn { min-height: 46px; font-size: 16px; }
+  .app-shell .answer-box-title { font-size: 10px; margin-bottom: 3px; }
+  .app-shell .turn-card { padding: 5px 8px 6px; }
+}

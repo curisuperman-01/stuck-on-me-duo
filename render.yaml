@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: stuck-on-me-duo
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: .
+    buildCommand: echo "No build step needed"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: 22.12.0
