@@ -232,6 +232,8 @@ function createRoom(hostName, hostSpecies, ws) {
     askEndsAt: 0,
     autoStartAt: 0,
     askSeq: 0,
+    question: null,
+    questionSeq: 0,
     answers: [],
     roundFirstGuesser: null,
     roundStartedAt: 0,
@@ -354,6 +356,7 @@ function enterWaitTurn(room, playerId) {
   room.askPhase = "wait";
   room.askEndsAt = 0;
   room.answers = [];
+  room.question = null;
   room.askSeq++;
   const p = room.players.find((x) => x.id === playerId);
   if (!p) return;
@@ -379,6 +382,7 @@ function startAsking(room, isAuto) {
   room.autoStartAt = 0;
   room.askEndsAt = Date.now() + room.settings.askSeconds * 1000;
   room.answers = [];
+  room.question = null;
   room.askSeq++;
   p.totalAsks++;
   addLog(room, `${p.name} 开始提问！限时 ${room.settings.askSeconds} 秒${isAuto ? "（自动开始）" : ""}`, "ask");
@@ -524,6 +528,7 @@ function backToLobby(room, reasonText) {
   room.askEndsAt = 0;
   room.autoStartAt = 0;
   room.answers = [];
+  room.question = null;
   room.guess = null;
   room.players.forEach((p) => {
     p.score = 0; p.status = "playing"; p.roundPoints = 0;
@@ -710,6 +715,20 @@ function handleMessage(ws, msg) {
       startAsking(room, false);
       break;
     }
+    case "send-question": {
+      if (room.phase !== "playing" || room.askPhase !== "asking" || room.currentTurn !== me.id || me.status !== "playing") {
+        sendErrorTo(ws, "现在不是你的提问倒计时时间，无法发送问题");
+        break;
+      }
+      const text = String(msg.text || "").replace(/\s+/g, " ").trim().slice(0, 60);
+      if (!text) { sendErrorTo(ws, "请先输入想问的问题再点提问"); break; }
+      room.questionSeq = (room.questionSeq || 0) + 1;
+      room.question = { text, fromId: me.id, seq: room.questionSeq, at: Date.now() };
+      addLog(room, `${me.name} 发来问题：「${text}」`, "ask");
+      broadcastEvent(room, "question-sent", { playerId: me.id, name: me.name, text, seq: room.questionSeq });
+      broadcastState(room);
+      break;
+    }
     case "end-turn": {
       if (room.phase !== "playing" || room.currentTurn !== me.id) return;
       addLog(room, `${me.name} 主动结束提问`, "ask");
@@ -852,6 +871,7 @@ function personalizedState(room, viewer) {
     askEndsAt: room.askEndsAt,
     autoStartAt: room.autoStartAt,
     askSeq: room.askSeq,
+    question: room.question ? { text: room.question.text, fromId: room.question.fromId, seq: room.question.seq } : null,
     answers: room.answers.slice(),
     guessingPlayerId: room.guess ? room.guess.playerId : null,
     logs: room.logs.slice(-45),

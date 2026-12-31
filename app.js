@@ -399,6 +399,13 @@
   }
 
   function handleServerEvent(ev, d) {
+    if (ev === "question-sent") {
+      if (d.playerId !== state.myId) {
+        Sound.question();
+        try { if (navigator.vibrate) navigator.vibrate(60); } catch (_) {}
+      }
+      return;
+    }
     if (ev === "ask-begin") {
       Sound.question();
       const p = state.view ? state.view.players.find((x) => x.id === d.playerId) : null;
@@ -767,12 +774,52 @@
           <div class="ask-auto-note" id="autoStartNote">若 ${Math.max(1, Math.ceil((v.autoStartAt - nowServer()) / 1000))} 秒内未点击，将自动开始倒计时</div>
           <div class="clue-box empty">提示：觉得有把握也可以不提问，把牌架切到「猜这张」模式秘密提交答案。</div>`;
       } else {
-        badge.textContent = "正在提问"; title.textContent = "倒计时进行中，快发问！";
-        sub.textContent = "口头问一个是非题让大家回答；问完了可以提前点下方按钮传给下一位。";
-        const ansHtml = (v.answers || []).length
-          ? `<div class="my-received-answers">${v.answers.map((a) => { const p = v.players.find((x) => x.id === a.playerId); return `<span class="answer-pill ${a.value}">${esc(p ? p.name : "")}：${answerLabel(a.value)}</span>`; }).join("")}</div>`
-          : `<div class="status-note">正在收集回答……大家也可以口头回答你。</div>`;
-        content.innerHTML = `${ansHtml}<div class="turn-btn-row" style="margin-top:9px"><button class="pass-btn wide-pass" id="endTurnBtn">结束提问，传给下一位 →</button></div>`;
+        badge.textContent = "正在提问"; title.textContent = "倒计时进行中，输入或口头提问！";
+        sub.textContent = "输入问题点「提问」发给 TA（或按回车），也可以直接口头问。";
+        const askKey = `${v.code}:${v.askSeq}:${v.currentTurn}`;
+        // 只在本次提问回合首次进入时构建 DOM，避免对方作答/刷新时清空正在输入的文字
+        if (content.dataset.askKey !== askKey || !$("askQuestionInput")) {
+          content.dataset.askKey = askKey;
+          content.innerHTML = `
+            <div class="ask-input-box">
+              <div class="ask-input-row">
+                <input type="text" id="askQuestionInput" maxlength="60" placeholder="输入你想问的问题…" autocomplete="off" enterkeyhint="send" />
+                <button type="button" class="ask-send-btn" id="sendQuestionBtn">提问</button>
+              </div>
+              <div class="ask-sent-line" id="askSentLine"></div>
+            </div>
+            <div class="asker-ctrl-row">
+              <div class="asker-ans-mini" id="askerAnsRow"></div>
+              <button type="button" class="pass-btn wide-pass" id="endTurnBtn">结束提问 →</button>
+            </div>`;
+          const inp = $("askQuestionInput"), btn = $("sendQuestionBtn");
+          const submitQ = () => {
+            const txt = inp.value.trim();
+            if (!txt) { toast("先输入想问的问题，再点「提问」"); inp.focus(); return; }
+            send({ type: "send-question", text: txt });
+            inp.value = "";
+            inp.blur();
+            btn.classList.add("sent-flash");
+            setTimeout(() => btn.classList.remove("sent-flash"), 450);
+          };
+          btn.addEventListener("click", submitQ);
+          inp.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); submitQ(); }
+          });
+        }
+        const sentEl = $("askSentLine");
+        if (sentEl) {
+          sentEl.textContent = v.question && v.question.text
+            ? `已发给 TA：「${v.question.text}」`
+            : "尚未发送文字问题（输入后点「提问」发送，也可直接口头问）";
+          sentEl.classList.toggle("has-q", !!(v.question && v.question.text));
+        }
+        const ansRow = $("askerAnsRow");
+        if (ansRow) {
+          ansRow.innerHTML = (v.answers || []).length
+            ? v.answers.map((a) => { const p = v.players.find((x) => x.id === a.playerId); return `<span class="answer-pill ${a.value}">${esc(p ? p.name : "")}：${answerLabel(a.value)}</span>`; }).join("")
+            : `<span class="waiting-ans-hint">等 TA 回答…</span>`;
+        }
       }
     } else {
       if (!isMyTurn) card.classList.add("answer-turn");
@@ -785,9 +832,13 @@
       }
       const myAns = (v.answers || []).find((a) => a.playerId === v.meId);
       const canAns = v.askPhase === "asking" && v.guessingPlayerId == null;
+      const hasQ = v.askPhase === "asking" && v.question && v.question.text;
+      const qBoxHtml = hasQ
+        ? `<div class="received-question-box"><span class="rq-tag">TA 问</span><span class="rq-body">${esc(v.question.text)}</span></div>`
+        : `<div class="received-question-wait">${canAns ? "等 TA 发来问题（也可以听 TA 口头问）…" : "等待对方点击「开始提问」…"}</div>`;
       content.innerHTML = `
         <div class="answer-panel-box">
-          <div class="answer-box-title">你听到问题了吗？亮出你的回答</div>
+          ${qBoxHtml}
           <div class="answer-buttons">
             <button class="answer-btn yes ${myAns && myAns.value === "yes" ? "picked" : ""}" data-ans="yes" ${canAns ? "" : "disabled"}>是<small>1</small></button>
             <button class="answer-btn no ${myAns && myAns.value === "no" ? "picked" : ""}" data-ans="no" ${canAns ? "" : "disabled"}>不是<small>2</small></button>

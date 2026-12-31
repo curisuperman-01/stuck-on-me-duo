@@ -303,3 +303,57 @@ body { overflow: hidden; }
   .app-shell .answer-box-title { font-size: 10px; margin-bottom: 3px; }
   .app-shell .turn-card { padding: 5px 8px 6px; }
 }
+
+/* ---------- 文字提问输入框与接收问题卡片 ---------- */
+.ask-input-box { background: #fbf5ea; border: 1.5px solid #e6d8c3; border-radius: 10px; padding: 6px 7px 5px; }
+.ask-input-row { display: flex; gap: 6px; align-items: center; }
+.app-shell #askQuestionInput {
+  flex: 1 1 auto; min-width: 0; height: 40px; font-size: 16px; font-weight: 700; line-height: 1.2;
+  padding: 0 11px; border: 1.5px solid #d9c7ad; border-radius: 9px; background: #fffdf9; color: #3d281c;
+  outline: none; -webkit-appearance: none; appearance: none; box-sizing: border-box;
+}
+.app-shell #askQuestionInput::placeholder { color: #b39d88; font-weight: 600; font-size: 14px; }
+.app-shell #askQuestionInput:focus { border-color: #d96b43; box-shadow: 0 0 0 3px rgba(217,107,67,.14); }
+.ask-send-btn {
+  flex: 0 0 74px; width: 74px; height: 40px; border: none; border-radius: 9px; cursor: pointer;
+  background: linear-gradient(180deg, #e77a4f, #d55f35); color: #fff; font-size: 15px; font-weight: 900;
+  box-shadow: 0 3px 0 #ad4822; transition: transform .12s, box-shadow .12s, background .2s; touch-action: manipulation;
+}
+.ask-send-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #ad4822; }
+.ask-send-btn.sent-flash { background: linear-gradient(180deg, #6ea87f, #4e8a62); box-shadow: 0 3px 0 #376647; }
+.ask-sent-line {
+  font-size: 10px; line-height: 1.3; color: #947e69; margin-top: 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-all;
+}
+.ask-sent-line.has-q { color: #3d7a52; font-weight: 800; }
+.asker-ctrl-row { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
+.asker-ans-mini { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-height: 44px; overflow: hidden; }
+.asker-ans-mini .answer-pill { font-size: 10.5px; padding: 3px 6px; }
+.asker-ans-mini .waiting-ans-hint { font-size: 11px; color: #947e69; font-weight: 700; }
+.asker-ctrl-row #endTurnBtn { flex: 0 0 116px; width: 116px; min-height: 42px; padding: 7px 4px; font-size: 13px; margin: 0; }
+
+.received-question-box {
+  display: flex; align-items: flex-start; gap: 6px; background: #fff2e4; border: 1.5px solid #efb08e;
+  border-radius: 9px; padding: 6px 8px; margin-bottom: 7px; animation: qPopIn .28s ease-out;
+}
+.received-question-box .rq-tag {
+  flex-shrink: 0; background: #d96b43; color: #fff; font-size: 10px; font-weight: 900; padding: 2px 6px; border-radius: 5px; line-height: 1.4;
+}
+.received-question-box .rq-body {
+  flex: 1; min-width: 0; font-size: 14.5px; font-weight: 900; color: #7a3419; line-height: 1.32; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.received-question-wait { font-size: 10.5px; color: #846c58; font-weight: 700; text-align: center; padding: 4px 0 3px; margin-bottom: 5px; }
+@keyframes qPopIn { from { transform: scale(.96); background: #ffe1c7; } to { transform: scale(1); background: #fff2e4; } }
+
+@media (max-height: 700px) {
+  .app-shell #askQuestionInput, .ask-send-btn { height: 36px; }
+  .ask-send-btn { font-size: 14px; }
+  .ask-input-box { padding: 4px 6px 3px; }
+  .ask-sent-line { margin-top: 3px; font-size: 9.5px; -webkit-line-clamp: 1; }
+  .asker-ctrl-row { margin-top: 4px; }
+  .asker-ctrl-row #endTurnBtn { min-height: 38px; font-size: 12.5px; flex-basis: 108px; width: 108px; }
+  .received-question-box { padding: 4px 7px; margin-bottom: 5px; }
+  .received-question-box .rq-body { font-size: 13.5px; -webkit-line-clamp: 2; }
+  .received-question-wait { padding: 2px 0; margin-bottom: 4px; font-size: 10px; }
+}
