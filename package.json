@@ -2,7 +2,7 @@
   "name": "stuck-on-me-duo",
   "version": "1.0.0",
   "private": true,
-  "description": "额间猜猜乐 · 双人手机实时联机版（零第三方运行依赖）",
+  "description": "额间猜猜乐 · 2-8人手机实时联机与多卡包混编版（零第三方运行依赖）",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

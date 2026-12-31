@@ -211,9 +211,31 @@ function cleanName(v) {
   const s = String(v || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 10);
   return s || "小伙伴";
 }
+const MAX_PLAYERS = 8;
+const MIN_PLAYERS = 2;
+const THEME_PACK_IDS = PACKS.filter((p) => !p.mixed).map((p) => p.id);
+
+function resolvePackIds(settings) {
+  if (Array.isArray(settings.packIds) && settings.packIds.length) {
+    const valid = [...new Set(settings.packIds.filter((id) => PACK_MAP[id] && !PACK_MAP[id].mixed))];
+    if (valid.length) return valid.slice(0, THEME_PACK_IDS.length);
+  }
+  const id = settings && settings.packId;
+  if (id === "mixed") return THEME_PACK_IDS.slice();
+  if (id && PACK_MAP[id] && !PACK_MAP[id].mixed) return [id];
+  return [THEME_PACK_IDS[0]];
+}
+
+function packLabel(settings) {
+  const ids = resolvePackIds(settings);
+  if (ids.length === 1) return (PACK_MAP[ids[0]] || {}).name || "";
+  if (ids.length >= THEME_PACK_IDS.length) return "大杂烩大乱斗";
+  return `${(PACK_MAP[ids[0]] || {}).name || ""} 等 ${ids.length} 包混编`;
+}
+
 function publicCard(cardId) {
   const c = CARD_MAP[cardId];
-  return c ? { id: c.id, name: c.name, hue: c.hue } : null;
+  return c ? { id: c.id, name: c.name, hue: c.hue, emoji: c.emoji || "" } : null;
 }
 
 function createRoom(hostName, hostSpecies, ws) {
@@ -225,7 +247,7 @@ function createRoom(hostName, hostSpecies, ws) {
     nextPlayerId: 2,
     players: [host],
     phase: "lobby",
-    settings: { packId: "animal", totalRounds: 3, askSeconds: 30 },
+    settings: { packId: "animal", packIds: ["animal"], totalRounds: 3, askSeconds: 30 },
     round: 0,
     currentTurn: -1,
     askPhase: "wait",
@@ -306,9 +328,18 @@ function getPlayerOf(socket) {
   return room.players.find((p) => p.id === socket.wsState.playerId) || null;
 }
 
-function getPackCards(packId) {
-  const pack = PACK_MAP[packId] || PACKS[0];
-  return pack.cards;
+function getPackCards(settings) {
+  const ids = resolvePackIds(settings || {});
+  const seen = new Set();
+  const out = [];
+  ids.forEach((id) => {
+    const pack = PACK_MAP[id];
+    if (!pack) return;
+    pack.cards.forEach((c) => {
+      if (!seen.has(c.id)) { seen.add(c.id); out.push(c); }
+    });
+  });
+  return out;
 }
 
 function dealRound(room) {
@@ -321,7 +352,7 @@ function dealRound(room) {
   room.roundFirstGuesser = null;
   room.roundStartedAt = Date.now();
 
-  const pool = getPackCards(room.settings.packId);
+  const pool = getPackCards(room.settings);
   // 共享不重复卡池尽量让 24 张候选不重复；玩家人数多或包小时允许从牌架内抽
   room.players.forEach((p, idx) => {
     const fresh = shuffle(pool.filter((c) => !room.usedCardIds.has(c.id)));
@@ -352,6 +383,7 @@ function dealRound(room) {
 function enterWaitTurn(room, playerId) {
   if (room.timers.turn) clearTimeout(room.timers.turn);
   if (room.timers.auto) clearTimeout(room.timers.auto);
+  if (room.timers.offlineTurn) { clearTimeout(room.timers.offlineTurn); room.timers.offlineTurn = null; }
   room.currentTurn = playerId;
   room.askPhase = "wait";
   room.askEndsAt = 0;
@@ -363,7 +395,7 @@ function enterWaitTurn(room, playerId) {
   const autoDelay = p.connected ? AUTO_ASK_MS : Math.min(2500, AUTO_ASK_MS);
   room.autoStartAt = Date.now() + autoDelay;
   room.timers.auto = setTimeout(() => startAsking(room, true), autoDelay);
-  addLog(room, p.connected ? `轮到 ${p.name} 提问（点击「开始提问」启动倒计时）` : `${p.name} 暂时离线，2.5 秒后自动将提问权交给对方`, "ask");
+  addLog(room, p.connected ? `轮到 ${p.name} 提问（点击「开始提问」启动倒计时）` : `${p.name} 暂时离线，稍后自动跳过其提问`, "ask");
 }
 
 function startAsking(room, isAuto) {
@@ -597,9 +629,11 @@ function handleSocketClose(socket, soft) {
     if (nextHost) { room.hostId = nextHost.id; addLog(room, `${nextHost.name} 接任房主`, "score"); }
   }
   if (room.phase === "playing") {
-    if (room.currentTurn === p.id && room.askPhase === "wait") {
-      setTimeout(() => {
-        if (room.phase === "playing" && room.currentTurn === p.id && !p.connected && room.askPhase === "wait") advanceTurn(room);
+    if (room.currentTurn === p.id) {
+      clearTimeout(room.timers.offlineTurn);
+      room.timers.offlineTurn = setTimeout(() => {
+        const liveNow = room.players.filter((x) => x.connected).length;
+        if (room.phase === "playing" && room.currentTurn === p.id && !p.connected && liveNow >= 2) advanceTurn(room);
       }, 2000);
     }
     // 手机切后台/锁屏常见：保留座位与牌局 90 秒，宽限内重连可原样继续；超时仍不足 2 人在线才回大厅
@@ -634,7 +668,13 @@ function handleMessage(ws, msg) {
     const room = rooms.get(code);
     if (!room) { sendErrorTo(ws, `找不到房间 ${code || "（空）"}，请检查房间号`); return; }
     if (room.phase !== "lobby") { sendErrorTo(ws, "该房间的对局已经开始啦，等本局结束后再加入吧"); return; }
-    if (room.players.length >= 2) { sendErrorTo(ws, "双人房间已经满员啦（仅限 2 人对坐）"); return; }
+    if (room.players.length >= MAX_PLAYERS) {
+      // 大厅满员时，允许新加入的伙伴顶掉当前已掉线的非房主空座
+      room.players.slice().filter((x) => !x.connected && x.id !== room.hostId).forEach((x) => {
+        removeFromRoom(room, x, "的离线席位已让给新伙伴");
+      });
+    }
+    if (room.players.length >= MAX_PLAYERS) { sendErrorTo(ws, `房间已经满员啦（最多 ${MAX_PLAYERS} 人）`); return; }
     leaveCurrentSocket(ws, false);
     const takenNames = new Set(room.players.map((p) => p.name));
     let name = cleanName(msg.name);
@@ -664,6 +704,7 @@ function handleMessage(ws, msg) {
       clearTimeout(room.timers.offline);
       room.timers.offline = null;
     }
+    if (room.timers.offlineTurn) { clearTimeout(room.timers.offlineTurn); room.timers.offlineTurn = null; }
     bindSocketToPlayer(ws, code, p.id);
     addLog(room, `${p.name} 重新连接回来了`, "score");
     send(ws, { type: "joined", roomCode: code, playerId: p.id, token: p.token });
@@ -684,7 +725,18 @@ function handleMessage(ws, msg) {
     }
     case "lobby-settings": {
       if (room.hostId !== me.id || room.phase !== "lobby") return;
-      if (msg.packId && PACK_MAP[msg.packId]) room.settings.packId = msg.packId;
+      if (Array.isArray(msg.packIds)) {
+        let ids = msg.packIds.map(String);
+        if (ids.includes("mixed")) ids = THEME_PACK_IDS.slice();
+        ids = [...new Set(ids.filter((id) => PACK_MAP[id] && !PACK_MAP[id].mixed))].slice(0, THEME_PACK_IDS.length);
+        if (ids.length) {
+          room.settings.packIds = ids;
+          room.settings.packId = ids.length === 1 ? ids[0] : (ids.length === THEME_PACK_IDS.length ? "mixed" : "custom");
+        }
+      } else if (msg.packId && PACK_MAP[msg.packId]) {
+        if (msg.packId === "mixed") { room.settings.packIds = THEME_PACK_IDS.slice(); room.settings.packId = "mixed"; }
+        else { room.settings.packIds = [msg.packId]; room.settings.packId = msg.packId; }
+      }
       if (ALLOWED_ROUNDS.includes(Number(msg.totalRounds))) room.settings.totalRounds = Number(msg.totalRounds);
       if (ALLOWED_ASK_SECONDS.includes(Number(msg.askSeconds))) room.settings.askSeconds = Number(msg.askSeconds);
       broadcastState(room);
@@ -706,7 +758,8 @@ function handleMessage(ws, msg) {
       room.round = 0;
       room.usedCardIds = new Set();
       room.logs = []; room.logSeq = 0;
-      addLog(room, `茶会开始！${active.length} 位伙伴围坐，卡包「${(PACK_MAP[room.settings.packId] || PACKS[0]).name}」，共 ${room.settings.totalRounds} 小轮`, "score");
+      room.settings.packIds = resolvePackIds(room.settings);
+      addLog(room, `茶会开始！${active.length} 位伙伴围坐，卡包「${packLabel(room.settings)}」，共 ${room.settings.totalRounds} 小轮`, "score");
       dealRound(room);
       break;
     }
@@ -853,7 +906,7 @@ function personalizedState(room, viewer) {
     phase: room.phase,
     round: room.round,
     totalRounds: room.settings.totalRounds,
-    settings: room.settings,
+    settings: { ...room.settings, packIds: resolvePackIds(room.settings), packLabel: packLabel(room.settings) },
     hostId: room.hostId,
     meId: viewer.id,
     players,
@@ -862,7 +915,7 @@ function personalizedState(room, viewer) {
       status: viewer.status,
       score: viewer.score,
       roundPoints: viewer.roundPoints,
-      rack: viewer.rack.map((c) => ({ id: c.id, name: c.name, hue: c.hue })),
+      rack: viewer.rack.map((c) => ({ id: c.id, name: c.name, hue: c.hue, emoji: c.emoji || "" })),
       card: revealOwn ? publicCard(viewer.secretCardId) : null,
       knocked: viewer.knocked
     },
@@ -872,7 +925,7 @@ function personalizedState(room, viewer) {
     autoStartAt: room.autoStartAt,
     askSeq: room.askSeq,
     question: room.question ? { text: room.question.text, fromId: room.question.fromId, seq: room.question.seq } : null,
-    answers: room.answers.slice(),
+    answers: room.answers.filter((a) => room.players.some((p) => p.id === a.playerId && p.connected)),
     guessingPlayerId: room.guess ? room.guess.playerId : null,
     logs: room.logs.slice(-45),
     serverNow: Date.now()
@@ -897,5 +950,5 @@ setInterval(() => {
 }, 20000).unref();
 
 server.listen(PORT, "0.0.0.0", () => {
-  console.log(`[额间猜猜乐·双人版] 服务器已启动: http://localhost:${PORT}`);
+  console.log(`[额间猜猜乐·2-8人版] 服务器已启动: http://localhost:${PORT}`);
 });

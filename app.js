@@ -56,6 +56,8 @@
     musicOn: false,
     lanUrls: [],
     seatBubbles: new Map(), // playerId -> { text, until }（纸团等趣味气泡）
+    focusPlayerId: null, // 多人模式下焦点大立牌查看的玩家 ID
+    focusManualSeq: -1, // 本次提问回合内是否由玩家手动点选了焦点牌
     localLog: []
   };
 
@@ -245,9 +247,26 @@
 
   /* ---------------- 装饰与初始化 ---------------- */
   function packArtIcon(p) {
-    const map = { animal: "狐狸", food: "草莓", home: "泰迪熊", travel: "飞机" };
-    if (map[p.id]) return window.renderCardArt(map[p.id]);
-    return `<svg viewBox="0 0 64 64" class="art-svg"><g stroke="#4a3225" stroke-width="2.3"><rect x="11" y="11" width="42" height="42" rx="10" fill="#fff7e8"/><circle cx="23" cy="23" r="4" fill="#8b62a8" stroke="none"/><circle cx="41" cy="23" r="4" fill="#d96645" stroke="none"/><circle cx="32" cy="32" r="4" fill="#5d8c72" stroke="none"/><circle cx="23" cy="41" r="4" fill="#d96645" stroke="none"/><circle cx="41" cy="41" r="4" fill="#8b62a8" stroke="none"/></g></svg>`;
+    const map = {
+      animal: "狐狸", bugs: "蝴蝶", party: "礼物", clothes: "连衣裙", produce: "苹果", home: "泰迪熊",
+      jobs: "锤子", kitchen: "茶壶", movie: "爆米花", music: "吉他", numbers: "5", history: "秦始皇",
+      places: "城堡", school: "铅笔", space: "火箭", sports: "滑板", myth: "龙", toys: "泰迪熊",
+      vehicles: "小汽车", weather: "枫叶"
+    };
+    const c = p.cards.find((x) => x.name === map[p.id]) || p.cards[0];
+    if (c) return window.renderCardArt(c);
+    return `<span style="font-size:23px">${p.icon || "🎲"}</span>`;
+  }
+
+  function selectedThemePackIds(settings) {
+    const themeIds = PACKS.filter((p) => !p.mixed).map((p) => p.id);
+    if (!settings) return ["animal"];
+    if (Array.isArray(settings.packIds) && settings.packIds.length) {
+      const valid = settings.packIds.filter((id) => themeIds.includes(id));
+      if (valid.length) return valid;
+    }
+    if (settings.packId === "mixed") return themeIds;
+    return [themeIds.includes(settings.packId) ? settings.packId : themeIds[0]];
   }
 
   function initDecorations() {
@@ -287,12 +306,23 @@
   }
 
   function renderPackGrid() {
-    const packId = state.view && state.view.settings ? state.view.settings.packId : "animal";
-    $("packGrid").innerHTML = PACKS.map((p) => `
-      <button type="button" class="pack-option ${p.id === packId ? "active" : ""}" data-pack="${p.id}" style="--pack-color:${p.color}">
+    const sel = selectedThemePackIds(state.view && state.view.settings);
+    const themePacks = PACKS.filter((p) => !p.mixed);
+    const uniqIds = new Set();
+    themePacks.forEach((p) => { if (sel.includes(p.id)) p.cards.forEach((c) => uniqIds.add(c.id)); });
+    if ($("packTools")) {
+      $("packTools").innerHTML = `
+        <button type="button" class="pack-tool-btn ${sel.length === themePacks.length ? "active" : ""}" data-pack-action="all">🎲 全选大乱斗（20 包）</button>
+        <span class="pack-pool-count">已选 ${sel.length} 包 · ${uniqIds.size} 张不重复牌</span>`;
+    }
+    $("packGrid").innerHTML = themePacks.map((p) => {
+      const on = sel.includes(p.id);
+      return `<button type="button" class="pack-option ${on ? "active" : ""}" data-pack="${p.id}" title="${esc(p.subtitle)}" style="--pack-color:${p.color}" aria-pressed="${on}">
         <span class="pack-option-icon" style="background:${p.color}1d">${packArtIcon(p)}</span>
-        <span><strong>${p.name}（${p.mixed ? "全卡池" : p.cards.length + " 张"}）</strong><small>${p.subtitle}</small></span>
-      </button>`).join("");
+        <span class="pack-option-txt"><strong>${p.name}</strong><small>${p.cards.length} 张</small></span>
+        ${on ? `<span class="pack-check">✓</span>` : ""}
+      </button>`;
+    }).join("");
   }
 
   /* ---------------- WebSocket 连接 ---------------- */
@@ -498,6 +528,7 @@
       buildRackFromState(true);
     }
     state.lastPhase = view.phase;
+    if (view.round !== state.lastRound) { state.focusPlayerId = null; state.focusManualSeq = -1; }
     state.lastRound = view.round;
 
     renderAll();
@@ -533,12 +564,14 @@
 
   function renderScoreStrip() {
     const v = state.view;
+    const topbar = document.querySelector(".topbar");
+    if (topbar) topbar.classList.toggle("many-players", !!(v && v.players.length > 3));
     if (!v) { $("scoreStrip").innerHTML = ""; return; }
-    // 双人比分胶囊：对方在前、自己在后，直观显示比分差
-    const ordered = v.players.slice().sort((a, b) => (a.id === v.meId ? 1 : 0) - (b.id === v.meId ? 1 : 0));
+    // 比分胶囊：按总得分降序排列（自己同分时排前），横向可滑
+    const ordered = v.players.slice().sort((a, b) => b.score - a.score || (a.id === v.meId ? -1 : b.id === v.meId ? 1 : 0));
     $("scoreStrip").innerHTML = ordered.map((p) => {
       const isTurn = v.phase === "playing" && v.currentTurn === p.id && p.status === "playing";
-      const st = p.status === "popped" ? "☁" : p.status === "correct" ? "✓" : !p.connected ? "…" : "";
+      const st = p.status === "popped" && v.phase === "playing" ? "☁" : p.status === "correct" && v.phase === "playing" ? "✓" : !p.connected ? "…" : "";
       return `<div class="score-chip ${isTurn ? "current" : ""} ${p.id === v.meId ? "me" : ""}" title="${esc(p.name)} · ${p.score} 分">
         <span class="score-info"><span class="score-name">${p.id === v.meId ? "我" : esc(p.name)}</span> <span class="score-val">${p.score}</span></span>
         ${st ? `<span class="score-state">${st}</span>` : ""}
@@ -555,8 +588,12 @@
     for (const [k, b] of state.seatBubbles.entries()) {
       if (b.until < now) state.seatBubbles.delete(k);
     }
+    const oldStrip = layer.querySelector(".multi-chip-strip");
+    const oldScrollL = oldStrip ? oldStrip.scrollLeft : 0;
+    layer.classList.toggle("multi-seats", !!(v && v.players.length !== 2 && v.players.length > 0));
 
     if (!v || !v.players || !v.players.length) {
+      layer.classList.remove("multi-seats");
       layer.innerHTML = `<div class="preview-duo-card">
         <div class="preview-unit"><div class="preview-puppet">${puppetSVG({ species: "rabbit" })}<div class="preview-mini-card">${window.renderCardArt("草莓")}</div></div><span>小兔 · TA</span></div>
         <div class="preview-vs">VS</div>
@@ -566,64 +603,135 @@
     }
 
     const me = v.players.find((p) => p.id === v.meId) || v.players[0];
-    const opp = v.players.find((p) => p.id !== me.id);
-    if (!opp) {
+    const others = v.players.filter((p) => p.id !== me.id);
+    if (!others.length) {
+      layer.classList.remove("multi-seats");
       layer.innerHTML = `<div class="duo-wait-partner" data-copy-invite="1" role="button">
-        <strong>TA 的位置暂时空着 · 点此复制邀请链接</strong>
-        <span>复制链接发给朋友，等 TA 入座</span>
+        <strong>伙伴席位还空着（1/8 人）· 点此复制邀请链接</strong>
+        <span>满 2 人即可开局，最多 8 人；复制链接发给朋友邀 TA 入座</span>
       </div>`;
       return;
     }
 
-    const isOppTurn = v.phase === "playing" && v.currentTurn === opp.id && opp.status === "playing";
-    const talking = isOppTurn && v.askPhase === "asking" && v.guessingPlayerId == null;
+    const isPlaying = v.phase === "playing";
     const ansMap = {};
     (v.answers || []).forEach((a) => { ansMap[a.playerId] = a.value; });
+    const myAns = (v.answers || []).find((a) => a.playerId === me.id);
 
-    let statusLabel = "准备中", statusCls = "";
-    if (!opp.connected) { statusLabel = "掉线中…"; statusCls = "popped"; }
-    else if (v.phase === "playing") {
-      if (opp.status === "popped") { statusLabel = "棉花团 · 仍可作答"; statusCls = "popped"; }
-      else if (opp.status === "correct") { statusLabel = `已猜中 +${opp.roundPoints} 分`; statusCls = "correct"; }
-      else if (isOppTurn) { statusLabel = v.askPhase === "asking" ? "正在向你提问" : "TA 准备提问中"; statusCls = "asking"; }
-      else { statusLabel = "正在思考你的问题"; statusCls = ""; }
-    } else { statusLabel = "已入座"; }
+    const renderBigCard = (p) => p.card
+      ? `<div class="opp-big-card" style="${hueStyle(p.card)}"><span class="big-card-art">${window.renderCardArt(p.card)}</span><span class="big-card-name">${esc(p.card.name)}</span></div>`
+      : `<div class="opp-big-card is-back"><span class="big-q">?</span><span class="big-card-name">${v.phase === "lobby" ? "开局贴上" : "仅你可见"}</span></div>`;
 
-    const myAnsToOpp = ansMap[opp.id]; // 对方作为作答者给出的答案
-    const oppIsAnswerer = isOppTurn ? false : true; // 只要当前不是对方回合，对方就能回答我的问题
+    // 恰好 2 人：保留原版清晰双人区，界面与之前完全一致
+    if (others.length === 1) {
+      layer.classList.remove("multi-seats");
+      const opp = others[0];
+      const isOppTurn = isPlaying && v.currentTurn === opp.id && opp.status === "playing";
+      const talking = isOppTurn && v.askPhase === "asking" && v.guessingPlayerId == null;
+      let statusLabel = "准备中", statusCls = "";
+      if (!opp.connected) { statusLabel = "掉线中…"; statusCls = "popped"; }
+      else if (isPlaying) {
+        if (opp.status === "popped") { statusLabel = "棉花团 · 仍可作答"; statusCls = "popped"; }
+        else if (opp.status === "correct") { statusLabel = `已猜中 +${opp.roundPoints} 分`; statusCls = "correct"; }
+        else if (isOppTurn) { statusLabel = v.askPhase === "asking" ? "正在向你提问" : "TA 准备提问中"; statusCls = "asking"; }
+        else { statusLabel = "正在思考"; statusCls = ""; }
+      } else { statusLabel = "已入座"; }
+
+      let sideHtml = "";
+      const tb = state.seatBubbles.get(opp.id);
+      if (isPlaying && !isOppTurn && ansMap[opp.id] && v.askPhase === "asking") {
+        sideHtml = `<div class="opp-ans-bubble ${ansMap[opp.id]}">TA 答：${answerLabel(ansMap[opp.id])}</div>`;
+      } else if (isPlaying && isOppTurn && v.askPhase === "asking") {
+        sideHtml = `<div class="opp-ans-bubble ${myAns ? myAns.value : ""}" style="font-size:12px;padding:6px">${myAns ? `你已答：${answerLabel(myAns.value)}` : "轮到你回答 TA"}</div>`;
+      } else if (tb) {
+        sideHtml = `<div class="opp-ans-bubble">${esc(tb.text)}</div>`;
+      } else {
+        sideHtml = `<div class="opp-mini-note">${opp.status === "popped" && isPlaying ? "TA 已爆成棉花，但你提问时 TA 仍会回答。" : !isOppTurn ? "TA 正看着额头牌，可直接口头回答你。" : "TA 提问时看着这张立牌回答即可。"}</div>`;
+      }
+      layer.innerHTML = `<div class="duo-opp-zone ${isOppTurn ? "active-turn" : ""}">
+        <div class="opp-puppet-box ${talking ? "talking" : ""}" id="seat-${opp.id}">
+          <div class="puppet-holder">${opp.status === "popped" && isPlaying ? cottonSVG() : puppetSVG(opp)}</div>
+          <span class="opp-puppet-name">${esc(opp.name)}</span>
+        </div>
+        <div class="opp-big-card-wrap">${renderBigCard(opp)}</div>
+        <div class="opp-info-side">
+          <div class="opp-status-line"><span class="opp-status-chip ${statusCls}">${statusLabel}</span></div>
+          <div style="font-size:10px;font-weight:800;color:#a04b33">${isPlaying && !isOppTurn ? "TA 的额头牌 · 据此回答 TA" : "TA 的额头牌（你可见）"}</div>
+          ${sideHtml}
+        </div>
+      </div>`;
+      return;
+    }
+
+    // 3～8 人（含大厅 3～8 人）：顶部横向玩家胶囊条 + 下方焦点大立牌
+    const asker = isPlaying ? v.players.find((p) => p.id === v.currentTurn) : null;
+    let focusId;
+    const manualValid = state.focusManualSeq === v.askSeq && others.some((p) => p.id === state.focusPlayerId);
+    if (asker && asker.id !== me.id && !manualValid) focusId = asker.id;
+    else if (others.some((p) => p.id === state.focusPlayerId)) focusId = state.focusPlayerId;
+    else focusId = others[0].id;
+    const focus = others.find((p) => p.id === focusId) || others[0];
+
+    const chipsHtml = others.map((p) => {
+      const isTurn = isPlaying && v.currentTurn === p.id && p.status === "playing";
+      const isFocus = p.id === focus.id;
+      const ans = ansMap[p.id];
+      let badge = "";
+      if (!p.connected) badge = `<span class="cap-st muted">离线…</span>`;
+      else if (isPlaying && v.askPhase === "asking" && !isTurn) {
+        badge = ans ? `<span class="cap-st ans ${ans}">${answerLabel(ans)}</span>` : `<span class="cap-st wait">未答</span>`;
+      } else if (isPlaying) {
+        if (p.status === "popped") badge = `<span class="cap-st popped">☁棉花</span>`;
+        else if (p.status === "correct") badge = `<span class="cap-st ok">✓猜中</span>`;
+        else if (isTurn) badge = `<span class="cap-st asking">提问中</span>`;
+        else badge = `<span class="cap-st muted">思考中</span>`;
+      } else badge = `<span class="cap-st muted">${p.score} 分</span>`;
+      return `<button type="button" id="seat-${p.id}" class="player-capsule ${isFocus ? "focused" : ""} ${isTurn ? "turning" : ""}" data-focus-player="${p.id}" title="点按查看 ${esc(p.name)} 的额头牌">
+        <span class="cap-line1"><i class="cap-dot ${isTurn ? "on" : ""}"></i><b>${esc(p.name)}</b></span>${badge}
+      </button>`;
+    }).join("");
+
+    const isFocusTurn = isPlaying && v.currentTurn === focus.id;
+    let statusLabel = "已入座", statusCls = "";
+    if (!focus.connected) { statusLabel = "掉线中…"; statusCls = "popped"; }
+    else if (isPlaying) {
+      if (focus.status === "popped") { statusLabel = "棉花团 · 可作答"; statusCls = "popped"; }
+      else if (focus.status === "correct") { statusLabel = `已猜中 +${focus.roundPoints} 分`; statusCls = "correct"; }
+      else if (isFocusTurn) { statusLabel = v.askPhase === "asking" ? "正在向大家提问" : "准备提问"; statusCls = "asking"; }
+      else { statusLabel = `得分 ${focus.score}`; statusCls = ""; }
+    }
+
+    const tb = state.seatBubbles.get(focus.id);
     let sideHtml = "";
-    const tb = state.seatBubbles.get(opp.id);
-
-    if (v.phase === "playing" && !isOppTurn && oppIsAnswerer && ansMap[opp.id] && v.askPhase === "asking") {
-      sideHtml = `<div class="opp-ans-bubble ${ansMap[opp.id]}">TA 答：${answerLabel(ansMap[opp.id])}</div>`;
-    } else if (v.phase === "playing" && isOppTurn && v.askPhase === "asking") {
-      const myAns = (v.answers || []).find((a) => a.playerId === me.id);
-      sideHtml = `<div class="opp-ans-bubble ${myAns ? myAns.value : ""}" style="font-size:12px;padding:6px">${myAns ? `你已答：${answerLabel(myAns.value)}` : "轮到你回答 TA"}</div>`;
+    if (isPlaying && v.askPhase === "asking" && !isFocusTurn) {
+      const fa = ansMap[focus.id];
+      sideHtml = fa
+        ? `<div class="opp-ans-bubble ${fa}">${esc(focus.name)} 答：${answerLabel(fa)}</div>`
+        : `<div class="opp-mini-note">${focus.id === me.id ? "" : "该玩家尚未按作答按钮（也可口头答）"}</div>`;
+    } else if (isPlaying && isFocusTurn && v.askPhase === "asking") {
+      sideHtml = `<div class="opp-ans-bubble ${myAns ? myAns.value : ""}">${myAns ? `你已答：${answerLabel(myAns.value)}` : `轮到你回答 ${esc(focus.name)}`}</div>`;
     } else if (tb) {
       sideHtml = `<div class="opp-ans-bubble">${esc(tb.text)}</div>`;
     } else {
-      sideHtml = `<div class="opp-mini-note">${opp.status === "popped" && v.phase === "playing" ? "TA 已爆成棉花，但你提问时 TA 仍会回答。" : !isOppTurn ? "TA 正在看着上方立牌思考，可直接口头回答你。" : "TA 提问时看着这张立牌回答即可。"}</div>`;
+      sideHtml = `<div class="opp-mini-note">${isFocusTurn ? `你正看着 ${esc(focus.name)} 的额头牌` : "点上方胶囊可切换查看任意玩家的牌"}</div>`;
     }
 
-    const cardInner = opp.card
-      ? `<div class="opp-big-card" style="${hueStyle(opp.card)}"><span class="big-card-art">${window.renderCardArt(opp.card)}</span><span class="big-card-name">${esc(opp.card.name)}</span></div>`
-      : `<div class="opp-big-card is-back"><span class="big-q">?</span><span class="big-card-name">${v.phase === "lobby" ? "开局贴上" : "仅你可见"}</span></div>`;
-
-    const oppLabel = v.phase === "playing" && !isOppTurn ? "TA 的额头牌 · 据此回答 TA" : "TA 的额头牌（你可见）";
-    layer.innerHTML = `<div class="duo-opp-zone ${isOppTurn ? "active-turn" : ""}">
-      <div class="opp-puppet-box ${talking ? "talking" : ""}">
-        <div class="puppet-holder">${opp.status === "popped" && v.phase === "playing" ? cottonSVG() : puppetSVG(opp)}</div>
-        <span class="opp-puppet-name">${esc(opp.name)}</span>
-      </div>
-      <div class="opp-big-card-wrap">
-        ${cardInner}
-      </div>
-      <div class="opp-info-side">
-        <div class="opp-status-line"><span class="opp-status-chip ${statusCls}">${statusLabel}</span></div>
-        <div style="font-size:10px;font-weight:800;color:#a04b33">${oppLabel}</div>
-        ${sideHtml}
+    layer.innerHTML = `<div class="multi-table-wrap">
+      <div class="multi-chip-strip">${chipsHtml}</div>
+      <div class="duo-opp-zone multi-focus-card ${isFocusTurn ? "active-turn" : ""}">
+        <div class="opp-puppet-box ${isFocusTurn && v.askPhase === "asking" ? "talking" : ""}">
+          <div class="puppet-holder">${focus.status === "popped" && isPlaying ? cottonSVG() : puppetSVG(focus)}</div>
+          <span class="opp-puppet-name">${esc(focus.name)}</span>
+        </div>
+        <div class="opp-big-card-wrap">${renderBigCard(focus)}</div>
+        <div class="opp-info-side">
+          <div class="opp-status-line"><span class="opp-status-chip ${statusCls}">${statusLabel}</span><span class="focus-hint-tag">焦点立牌</span></div>
+          ${sideHtml}
+        </div>
       </div>
     </div>`;
+    const newStrip = layer.querySelector(".multi-chip-strip");
+    if (newStrip) newStrip.scrollLeft = oldScrollL;
   }
 
   function renderBanner() {
@@ -636,13 +744,13 @@
     $("turnBannerAnswers").innerHTML = "";
 
     if (!v) {
-      iconEl.textContent = "茶"; kEl.textContent = "欢迎来到双人茶会";
-      tEl.textContent = "创建房间，把链接微信发给朋友即可对坐";
+      iconEl.textContent = "茶"; kEl.textContent = "欢迎来到额间茶会（2–8 人）";
+      tEl.textContent = "创建房间把链接发给朋友，满 2 人即可开局";
       return;
     }
     if (v.phase === "lobby") {
-      iconEl.textContent = "房"; kEl.textContent = `双人房 ${v.code} · 等待开局`;
-      tEl.textContent = `已入座 ${v.players.filter((p) => p.connected).length}/2 人，满 2 人由房主开始`;
+      iconEl.textContent = "房"; kEl.textContent = `房间 ${v.code} · 等待开局`;
+      tEl.textContent = `已入座 ${v.players.filter((p) => p.connected).length}/8 人，满 2 人即可开局`;
       return;
     }
     if (v.phase === "round-end") {
@@ -668,15 +776,19 @@
     if (v.askPhase === "asking") {
       $("turnBanner").classList.add("speaking");
       clockBox.classList.add("show", "asking");
-      iconEl.textContent = "问"; kEl.textContent = isMyTurn ? `${tpName}（你）提问中 · 大声问！` : `${tpName} 正在问你 · 看着上方立牌回答`;
-      $("turnBannerAnswers").innerHTML = (v.answers || []).map((a) => {
+      iconEl.textContent = "问"; kEl.textContent = isMyTurn ? `${tpName}（你）提问中 · 向大家发问` : `${tpName} 正在提问 · 看着上方立牌回答`;
+      tEl.textContent = v.question && v.question.text
+        ? `问题：「${v.question.text}」`
+        : (isMyTurn ? "输入问题点「提问」发送，或直接口头提问" : `点下方「是 / 不是 / 不确定」回答 ${tpName}`);
+      // 多人模式下答案统一显示在玩家胶囊条与提问面板里，横幅保持固定单行高度
+      $("turnBannerAnswers").innerHTML = v.players.length === 2 ? (v.answers || []).map((a) => {
         const ap = v.players.find((x) => x.id === a.playerId);
         return `<span class="answer-pill ${a.value}">${esc(ap ? ap.name : "")}：${answerLabel(a.value)}</span>`;
-      }).join("");
+      }).join("") : "";
     } else {
       iconEl.textContent = "轮";
       kEl.textContent = isMyTurn ? "轮到你了 · 点下方「开始提问」" : `轮到 ${tpName} 提问`;
-      tEl.textContent = isMyTurn ? "按下底部按钮后开始倒计时，问一个是非题！" : `等待 ${tpName} 点击提问按钮……`;
+      tEl.textContent = isMyTurn ? "按下底部按钮后开始倒计时，向全桌问一个是非题！" : `等待 ${tpName} 点击提问按钮……（可点上方胶囊看 TA 的牌）`;
       clockBox.classList.add("show");
     }
   }
@@ -743,14 +855,14 @@
 
     if (!v) {
       badge.textContent = "大厅"; title.textContent = "先创建或加入一个房间";
-      sub.textContent = "双人实时联机。轮到你时点击「开始提问」按钮启动倒计时。";
-      content.innerHTML = `<div class="status-note">创建房间后把邀请链接微信发给朋友，TA 点开填昵称就能入座。</div>`;
+      sub.textContent = "2～8 人实时联机（满 2 人就能开局，无需凑满 8 人）。";
+      content.innerHTML = `<div class="status-note">创建房间后把邀请链接微信发给朋友，朋友点开填昵称就能入座。</div>`;
       return;
     }
     if (v.phase === "lobby") {
-      badge.textContent = "房间等待中"; title.textContent = `双人房号 ${v.code}`;
-      sub.textContent = `当前 ${v.players.filter((p) => p.connected).length}/2 人在线`;
-      content.innerHTML = `<div class="status-note">人满 2 人后由房主点击「开始双人茶会」。<br />每次提问倒计时：<b>${v.settings.askSeconds} 秒</b></div>`;
+      badge.textContent = "房间等待中"; title.textContent = `茶会房号 ${v.code}`;
+      sub.textContent = `当前 ${v.players.filter((p) => p.connected).length}/8 人在线 · 最多 8 人`;
+      content.innerHTML = `<div class="status-note">满 2 人即可开局，2～8 人都能玩，不用等满 8 人。<br />每次提问倒计时：<b>${v.settings.askSeconds} 秒</b></div>`;
       return;
     }
     if (v.phase === "round-end" || v.phase === "final") {
@@ -775,7 +887,7 @@
           <div class="clue-box empty">提示：觉得有把握也可以不提问，把牌架切到「猜这张」模式秘密提交答案。</div>`;
       } else {
         badge.textContent = "正在提问"; title.textContent = "倒计时进行中，输入或口头提问！";
-        sub.textContent = "输入问题点「提问」发给 TA（或按回车），也可以直接口头问。";
+        sub.textContent = `输入问题点「提问」发给全桌伙伴（或按回车），也可以直接口头问。`;
         const askKey = `${v.code}:${v.askSeq}:${v.currentTurn}`;
         // 只在本次提问回合首次进入时构建 DOM，避免对方作答/刷新时清空正在输入的文字
         if (content.dataset.askKey !== askKey || !$("askQuestionInput")) {
@@ -810,15 +922,23 @@
         const sentEl = $("askSentLine");
         if (sentEl) {
           sentEl.textContent = v.question && v.question.text
-            ? `已发给 TA：「${v.question.text}」`
+            ? `已发给伙伴：「${v.question.text}」`
             : "尚未发送文字问题（输入后点「提问」发送，也可直接口头问）";
           sentEl.classList.toggle("has-q", !!(v.question && v.question.text));
         }
         const ansRow = $("askerAnsRow");
         if (ansRow) {
-          ansRow.innerHTML = (v.answers || []).length
-            ? v.answers.map((a) => { const p = v.players.find((x) => x.id === a.playerId); return `<span class="answer-pill ${a.value}">${esc(p ? p.name : "")}：${answerLabel(a.value)}</span>`; }).join("")
-            : `<span class="waiting-ans-hint">等 TA 回答…</span>`;
+          if (v.players.length > 2) {
+            const cnt = { yes: 0, no: 0, unsure: 0 };
+            (v.answers || []).forEach((a) => { cnt[a.value] = (cnt[a.value] || 0) + 1; });
+            ansRow.innerHTML = (v.answers || []).length
+              ? `<span class="answer-pill yes">是 ${cnt.yes}</span><span class="answer-pill no">不是 ${cnt.no}</span><span class="answer-pill unsure">? ${cnt.unsure}</span>`
+              : `<span class="waiting-ans-hint">等大家回答…（上方胶囊可逐人核对）</span>`;
+          } else {
+            ansRow.innerHTML = (v.answers || []).length
+              ? v.answers.map((a) => { const p = v.players.find((x) => x.id === a.playerId); return `<span class="answer-pill ${a.value}">${esc(p ? p.name : "")}：${answerLabel(a.value)}</span>`; }).join("")
+              : `<span class="waiting-ans-hint">等 TA 回答…</span>`;
+          }
         }
       }
     } else {
@@ -828,14 +948,14 @@
       if (isMyTurn) {
         sub.textContent = v.me.status === "popped" ? "你刚才猜错爆成棉花了，但别人提问时仍然要帮忙回答！" : "你已经猜中答案啦，现在帮其他伙伴判断是非吧。";
       } else {
-        sub.textContent = v.askPhase === "asking" ? `${tpName} 正在提问。看着 TA 额头上的牌，帮忙回答“是”还是“不是”！` : `等 ${tpName} 点击「开始提问」后即可作答。`;
+        sub.textContent = v.askPhase === "asking" ? `${tpName} 正在提问。看着上方 TA 的额头立牌，回答“是 / 不是 / 不确定”。` : `等 ${tpName} 点击「开始提问」后即可作答。`;
       }
       const myAns = (v.answers || []).find((a) => a.playerId === v.meId);
       const canAns = v.askPhase === "asking" && v.guessingPlayerId == null;
       const hasQ = v.askPhase === "asking" && v.question && v.question.text;
       const qBoxHtml = hasQ
-        ? `<div class="received-question-box"><span class="rq-tag">TA 问</span><span class="rq-body">${esc(v.question.text)}</span></div>`
-        : `<div class="received-question-wait">${canAns ? "等 TA 发来问题（也可以听 TA 口头问）…" : "等待对方点击「开始提问」…"}</div>`;
+        ? `<div class="received-question-box"><span class="rq-tag">${esc(tpName.slice(0, 4))} 问</span><span class="rq-body">${esc(v.question.text)}</span></div>`
+        : `<div class="received-question-wait">${canAns ? `等 ${esc(tpName.slice(0, 5))} 发来问题（也可听口头问）…` : `等待 ${esc(tpName.slice(0, 5))} 点击「开始提问」…`}</div>`;
       content.innerHTML = `
         <div class="answer-panel-box">
           ${qBoxHtml}
@@ -856,19 +976,19 @@
     const isHost = v.hostId === v.meId;
     $("roomCodeBig").textContent = v.code;
     const connected = v.players.filter((p) => p.connected).length;
-    $("lobbyPlayerCountText").textContent = `当前 ${connected}/2 人入座`;
+    $("lobbyPlayerCountText").textContent = `当前 ${connected}/8 人入座`;
 
     const tips = [];
     const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
     if (isLocal && state.lanUrls.length) {
       tips.push(`同一 Wi-Fi 的朋友可访问 ${state.lanUrls[0]} 输入房号`);
     }
-    tips.push(`公网联机：点「复制邀请链接」发到微信，TA 点开填昵称即可入座（也可直接告诉 TA 房号 ${v.code}）`);
+    tips.push(`点「复制邀请链接」发到微信群或私聊，朋友点开填昵称即可入座（也可直接告诉 TA 房号 ${v.code}）`);
     $("lanInviteTip").textContent = tips.join("；");
 
-    // 双人房只展示 2 个卡槽
+    // 8 个席位卡槽：2～8 人任意人数即可开局，无需满员
     const slots = [];
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 8; i++) {
       const p = v.players[i];
       if (p) {
         slots.push(`<div class="lobby-slot filled ${p.connected ? "" : "offline"}">
@@ -894,7 +1014,7 @@
     startBtn.classList.toggle("hidden", !isHost);
     $("waitHostNote").classList.toggle("hidden", isHost);
     startBtn.disabled = connected < 2;
-    startBtn.textContent = connected >= 2 ? "开始双人茶会 →" : `还差 1 位伙伴（当前 ${connected}/2）`;
+    startBtn.textContent = connected >= 2 ? `开始茶会（${connected} 人）→` : `还差伙伴（当前 ${connected}/2 人）`;
   }
 
   /* ---------------- 小结与皇冠结算 ---------------- */
@@ -944,7 +1064,7 @@
     const top = sorted[0];
     const tied = sorted.filter((p) => p.score === top.score).length > 1;
     $("finalTitle").textContent = tied ? "并列冠军诞生！" : `恭喜 ${top.name} 戴上皇冠！`;
-    $("finalSubtitle").textContent = `共进行 ${v.totalRounds} 小轮 · 卡包「${(PACKS.find((p) => p.id === v.settings.packId) || {}).name || ""}」`;
+    $("finalSubtitle").textContent = `共进行 ${v.totalRounds} 小轮 · 卡包「${v.settings.packLabel || (PACKS.find((p) => p.id === v.settings.packId) || {}).name || "动物王国"}」`;
     $("finalStandings").innerHTML = sorted.map((p, i) => {
       const isWin = p.score === top.score;
       return `<div class="standing-row ${isWin ? "rank-1" : ""}">
@@ -1280,12 +1400,40 @@
     $("leaveRoomLobbyBtn").addEventListener("click", () => leaveRoom(false));
     $("leaveRoomTopBtn").addEventListener("click", () => leaveRoom(true));
 
-    // 大厅房主设置
+    // 大厅房主设置（多卡包混编）
     $("packGrid").addEventListener("click", (e) => {
       const b = e.target.closest("[data-pack]");
       if (!b || !state.view || state.view.hostId !== state.myId || state.view.phase !== "lobby") return;
+      const cur = selectedThemePackIds(state.view.settings).slice();
+      const id = b.dataset.pack;
+      const idx = cur.indexOf(id);
+      if (idx >= 0) {
+        if (cur.length <= 1) { toast("至少保留 1 个主题卡包；想全包混玩可点上方「全选大乱斗」"); return; }
+        cur.splice(idx, 1);
+      } else {
+        cur.push(id);
+      }
       Sound.click();
-      send({ type: "lobby-settings", packId: b.dataset.pack });
+      send({ type: "lobby-settings", packIds: cur });
+    });
+    if ($("packTools")) {
+      $("packTools").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-pack-action]");
+        if (!b || !state.view || state.view.hostId !== state.myId || state.view.phase !== "lobby") return;
+        if (b.dataset.packAction === "all") {
+          Sound.click();
+          send({ type: "lobby-settings", packIds: PACKS.filter((p) => !p.mixed).map((p) => p.id) });
+        }
+      });
+    }
+    $("seatsLayer").addEventListener("click", (e) => {
+      const cap = e.target.closest("[data-focus-player]");
+      if (cap) {
+        state.focusPlayerId = Number(cap.dataset.focusPlayer);
+        state.focusManualSeq = state.view ? state.view.askSeq : 0;
+        Sound.click();
+        renderSeats();
+      }
     });
     $("roundsPicker").addEventListener("click", (e) => {
       const b = e.target.closest("button[data-value]");

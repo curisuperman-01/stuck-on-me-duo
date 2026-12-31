@@ -357,3 +357,108 @@ body { overflow: hidden; }
   .received-question-box .rq-body { font-size: 13.5px; -webkit-line-clamp: 2; }
   .received-question-wait { padding: 2px 0; margin-bottom: 4px; font-size: 10px; }
 }
+
+/* ================= 2–8 人多人模式扩展（不改动 2 人原版样式） ================= */
+
+/* 顶栏多人比分胶囊：横向滑动 */
+.app-shell .score-chip { display: flex; align-items: center; gap: 3px; flex-shrink: 0; white-space: nowrap; }
+.app-shell .score-info { display: flex; align-items: baseline; gap: 3px; }
+.app-shell .score-name { max-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .score-chip.current { box-shadow: 0 0 0 2px rgba(224, 168, 70, .6); }
+.app-shell .score-chip.me { background: #fff0dc; }
+.app-shell .topbar.many-players .brand > div:last-child { display: none; }
+.app-shell .topbar.many-players .score-strip { justify-content: flex-start; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.app-shell .topbar.many-players .score-strip::-webkit-scrollbar { display: none; }
+
+/* 多人座位区：外层高度严格保持 108px（矮屏 90px），上方胶囊条 + 下方焦点立牌 */
+.multi-table-wrap { height: 100%; display: flex; flex-direction: column; gap: 4px; }
+.multi-chip-strip {
+  flex: 0 0 30px; height: 30px; display: flex; align-items: center; gap: 5px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 0 1px;
+}
+.multi-chip-strip::-webkit-scrollbar { display: none; }
+.player-capsule {
+  flex: 0 0 auto; height: 29px; display: flex; align-items: center; gap: 5px; padding: 2px 8px;
+  border-radius: 999px; background: rgba(255, 251, 242, .96); border: 1.5px solid rgba(112, 74, 43, .22);
+  color: #4a3425; font-size: 10px; line-height: 1; cursor: pointer; box-shadow: 0 2px 4px rgba(70, 44, 24, .06);
+}
+.player-capsule .cap-line1 { display: flex; align-items: center; gap: 3px; }
+.player-capsule .cap-line1 b { max-width: 54px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.player-capsule .cap-dot { width: 5px; height: 5px; border-radius: 50%; background: #b9a48c; display: inline-block; flex-shrink: 0; }
+.player-capsule .cap-dot.on { background: #e06a3d; box-shadow: 0 0 0 2px rgba(224, 106, 61, .22); }
+.player-capsule.focused { border-color: #d35a39; background: #fff0df; box-shadow: 0 0 0 2px rgba(211, 90, 57, .18); }
+.player-capsule.turning { border-color: #d8a138; }
+.player-capsule .cap-st { font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 999px; white-space: nowrap; }
+.cap-st.yes, .cap-st.ok { background: #e0f2e7; color: #2c704e; }
+.cap-st.no { background: #fbe3dc; color: #b33e28; }
+.cap-st.unsure { background: #faefd0; color: #8c6516; }
+.cap-st.wait, .cap-st.muted { background: #eee6da; color: #7d6753; }
+.cap-st.asking { background: #fbd6c6; color: #b84428; }
+.cap-st.popped { background: #e9e2d8; color: #6e5a48; }
+
+.app-shell .multi-focus-card.duo-opp-zone {
+  height: auto !important; flex: 1 1 auto; min-height: 0; padding: 2px 8px; gap: 8px;
+}
+.multi-focus-card .opp-puppet-box { width: 56px; height: 66px; }
+.multi-focus-card .opp-puppet-box .puppet-holder { width: 48px; height: 58px; }
+.multi-focus-card .opp-puppet-name { font-size: 8.5px; padding: 1px 5px; bottom: -1px; max-width: 62px; }
+.multi-focus-card .opp-big-card { width: 58px; height: 64px; border-radius: 8px; border-top-width: 4px; }
+.multi-focus-card .opp-big-card .big-card-art { width: 35px; height: 35px; }
+.multi-focus-card .opp-big-card .big-card-name { font-size: 10.5px; max-width: 52px; margin-top: 0; }
+.multi-focus-card .opp-big-card-label { display: none; }
+.multi-focus-card .opp-big-card.is-back .big-q { font-size: 28px; }
+.multi-focus-card .opp-info-side { gap: 3px; }
+.multi-focus-card .opp-status-chip { font-size: 9.5px; padding: 1px 6px; }
+.focus-hint-tag { font-size: 9px; font-weight: 800; color: #a46b44; background: #f5e8d2; padding: 1px 5px; border-radius: 6px; }
+.multi-focus-card .opp-ans-bubble { font-size: 12px; padding: 3px 7px; border-radius: 8px; }
+.multi-focus-card .opp-mini-note { font-size: 10px; line-height: 1.3; }
+
+@media (max-height: 700px) {
+  .app-shell .multi-focus-card.duo-opp-zone { height: auto !important; }
+  .multi-chip-strip { flex-basis: 28px; height: 28px; }
+  .player-capsule { height: 27px; padding: 1px 7px; }
+  .multi-focus-card .opp-puppet-box { height: 54px; width: 48px; }
+  .multi-focus-card .opp-puppet-box .puppet-holder { width: 38px; height: 46px; }
+  .multi-focus-card .opp-puppet-name { font-size: 8px; }
+  .multi-focus-card .opp-big-card { width: 50px; height: 54px; }
+  .multi-focus-card .opp-big-card .big-card-art { width: 28px; height: 28px; }
+  .multi-focus-card .opp-big-card .big-card-name { font-size: 9.5px; max-width: 46px; }
+  .multi-focus-card .opp-ans-bubble { font-size: 11px; padding: 2px 6px; }
+}
+
+/* 提问方答案汇总药丸单行显示 */
+.asker-ans-mini { flex-wrap: nowrap; overflow: hidden; max-height: none; white-space: nowrap; }
+
+/* 大厅 8 卡槽（4×2）紧凑排列 */
+.duo-room-lobby .duo-slots { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px; margin-bottom: 10px; }
+.duo-room-lobby .lobby-slot { min-height: 82px; padding: 4px 3px 4px; border-radius: 10px; }
+.duo-room-lobby .lobby-slot-puppet { width: 34px; height: 40px; margin-bottom: 1px; }
+.duo-room-lobby .lobby-slot-name { font-size: 10.5px; }
+.duo-room-lobby .lobby-slot-tags { gap: 2px; margin-top: 2px; }
+.duo-room-lobby .lobby-slot-tags span { font-size: 8px; padding: 0 4px; }
+.duo-room-lobby .lobby-slot.empty .empty-circle { width: 24px; height: 24px; font-size: 11px; margin-bottom: 3px; border-width: 1.5px; }
+.duo-room-lobby .lobby-slot.empty small { font-size: 9px; }
+.duo-room-lobby .kick-btn { width: 18px; height: 18px; font-size: 11px; right: 3px; top: 3px; }
+
+/* 20 主题卡包多选混编：3 列紧凑网格 */
+.duo-room-lobby .pack-tools { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+.pack-tool-btn {
+  border: 1.5px solid #d8a85a; background: #fff4d6; color: #865414; font-size: 10.5px; font-weight: 800;
+  padding: 4px 9px; border-radius: 999px; cursor: pointer;
+}
+.pack-tool-btn.active { background: #f5cf62; border-color: #c89428; color: #5e3908; }
+.pack-pool-count { font-size: 10px; font-weight: 700; color: #8d6f55; }
+.duo-room-lobby .pack-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 5px; }
+.duo-room-lobby .pack-option { grid-column: auto !important; padding: 5px 5px; gap: 5px; border-radius: 9px; min-width: 0; }
+.duo-room-lobby .pack-option:last-child { grid-column: auto !important; }
+.duo-room-lobby .pack-option-icon { width: 26px; height: 26px; border-radius: 6px; font-size: 17px; }
+.duo-room-lobby .pack-option-icon svg { width: 24px; height: 24px; }
+.duo-room-lobby .pack-option-txt { min-width: 0; }
+.duo-room-lobby .pack-option strong { font-size: 10px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.duo-room-lobby .pack-option small { font-size: 9px; margin-top: 1px; }
+.duo-room-lobby .pack-check {
+  position: absolute; top: -4px; right: -4px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--pack-color, #d35a39); color: #fff; font-size: 10px; font-weight: 900; line-height: 15px; text-align: center;
+  box-shadow: 0 1px 3px rgba(0,0,0,.22);
+}
+.duo-room-lobby .lobby-host-settings.readonly .pack-tool-btn { cursor: default; opacity: .75; }
